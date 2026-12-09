@@ -24,7 +24,7 @@ function extensionIdFromPublicKey(key) {
 test('MV3 扩展仅申请当前页、脚本、会话存储和本机 DSH host permissions', async () => {
   const manifest = JSON.parse(await readFile(path.join(root, 'browser-extension/manifest.json'), 'utf8'));
   const packageJson = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(packageJson.files.includes('browser-extension/**/*'), true);
+  assert.equal(packageJson.files.includes('browser-extension'), true);
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'storage']);
   assert.deepEqual(manifest.host_permissions, ['http://127.0.0.1/*', 'http://localhost/*', 'https://127.0.0.1/*', 'https://localhost/*']);
