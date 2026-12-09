@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "面试直通室 岗位读取",
+  "version": "0.2.0",
+  "description": "仅在用户主动点击时读取当前 BOSS直聘 或 猎聘 职位详情页的可见 JD，并发送到已配对的面试直通室。",
+  "minimum_chrome_version": "109",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAooiiSHNQlGXl1I/twsL8h6KXjtfYwG64aCEq0+bt/iGMfqSr9+MSaOV09iUEHStz9282IMq+ht7MbGPOwbSYEeXuLgeYYHIxXD/iurfGngWlowUv2Qmwhkz17NuOX/P1HM/866fNt9xJUKWhCdC7T53mXmP3n7zFc6Ga3sCt2SqP9g9sXfRCi8doKezj6K8qLRUn3fREBcA9qG7azWXFQlZ+MgblF745BTacImXpFXYQRIGHGa8fiW5MFL1BkRrfwEIA+fT73CQlOK5rg3dxbSw+bG1h2uGv78HVk9PMg1yohcMIKRxFfKZZN2eOZGDFNUQAdF52oON87CAN37y4dwIDAQAB",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "https://127.0.0.1/*",
+    "https://localhost/*"
+  ],
+  "action": {
+    "default_title": "读取当前职位 JD（BOSS直聘 / 猎聘）",
+    "default_popup": "popup.html"
+  }
+}

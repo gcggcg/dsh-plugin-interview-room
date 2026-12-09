@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>读取职位 JD</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main>
+      <h1>面试直通室 · 读取 JD</h1>
+      <p class="muted">仅在你点击后读取当前职位详情页中可见的描述/要求（支持 BOSS直聘、猎聘）；不会读取密码、Cookie 或页面存储。</p>
+      <p id="status" class="status" role="status" aria-live="polite">尚未配对</p>
+
+      <section id="pairSection" class="card">
+        <label for="pairingInfo">从面试直通室粘贴一次性配对信息</label>
+        <textarea id="pairingInfo" rows="3" placeholder='{"origin":"http://127.0.0.1:56492","code":"…","platform":"boss"}' spellcheck="false"></textarea>
+        <button id="pairButton" type="button">连接面试直通室</button>
+        <p class="muted small">配对码 5 分钟有效；授权只绑定一个面试会话和一个平台（BOSS直聘或猎聘），并且只可提交一条 JD。</p>
+      </section>
+
+      <section id="captureSection" class="card" hidden>
+        <button id="readButton" type="button">读取当前职位页</button>
+        <label for="jobUrl">职位详情页地址（自动填入）</label>
+        <input id="jobUrl" type="url" readonly>
+        <p class="muted small">这个地址由“读取当前职位页”自动填写，不需要也不能手输。若读取失败，请回到面试直通室用文本框手动粘贴 JD。</p>
+        <label for="preview">提取预览（可在发送前编辑）</label>
+        <textarea id="preview" rows="9" placeholder="点击“读取当前职位页”后，职位描述会显示在这里"></textarea>
+        <label class="consent">
+          <input id="confirmReplace" type="checkbox">
+          <span>我已检查上方内容，确认发送到已配对的面试会话并开始分析。若替换已有岗位，后续题目、作答、报告和优化稿会被清除。</span>
+        </label>
+        <button id="sendButton" type="button" disabled>发送并分析岗位</button>
+        <button id="disconnectButton" class="secondary" type="button">清除此扩展配对</button>
+      </section>
+      <p class="footer">JD 会发送到本机面试直通室，并由当前 DSH 模型 provider 分析。失败时可回到面试直通室手动粘贴。</p>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

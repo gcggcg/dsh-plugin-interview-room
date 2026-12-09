@@ -1,0 +1,48 @@
+{
+  "name": "dsh-plugin-interview-room",
+  "version": "0.12.0",
+  "private": true,
+  "description": "面试直通室：在 DeepSeek Harness 里新增「面试直通室」Agent 预设，提供简历导入、岗位链接分析（BOSS直聘/猎聘可用配套扩展读取详情页）、多轮面试、语音与录音文件作答、评分报告与简历优化的一站式模拟面试房间。",
+  "license": "MIT",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./agent": "./src/agent/plugin.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "src/**/*.js",
+    "src/**/*.mjs",
+    "locale/*.json",
+    "browser-extension",
+    "icon.svg",
+    "README.md"
+  ],
+  "engines": {
+    "dsh": ">=0.2.1-rc.3 <0.3.0-0"
+  },
+  "scripts": {
+    "test": "node verify.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "^3.18.1"
+  }
+}

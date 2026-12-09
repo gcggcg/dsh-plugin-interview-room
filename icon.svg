@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="面试直通室">
+  <defs>
+    <linearGradient id="irBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#111827"/>
+      <stop offset="1" stop-color="#070b14"/>
+    </linearGradient>
+    <linearGradient id="irBeam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f2d59a" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#d9b26a" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="irArch" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f2d59a"/>
+      <stop offset="1" stop-color="#b98f3f"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#irBg)"/>
+  <path d="M32 6 L48 34 L16 34 Z" fill="url(#irBeam)" opacity=".55"/>
+  <path d="M20 52 L20 32 a12 12 0 0 1 24 0 L44 52" fill="none" stroke="url(#irArch)" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M20 52 L44 52" stroke="#f2d59a" stroke-width="2.6" stroke-linecap="round"/>
+  <rect x="28.4" y="26" width="7.2" height="12" rx="3.6" fill="#0b1020" stroke="#f2d59a" stroke-width="1.8"/>
+  <path d="M25.6 33.4 a6.4 6.4 0 0 0 12.8 0" fill="none" stroke="#f2d59a" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M32 39.8 L32 44" stroke="#f2d59a" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="50" cy="14" r="2.4" fill="#d9b26a"/>
+  <circle cx="50" cy="14" r="5.2" fill="none" stroke="#d9b26a" stroke-opacity=".45" stroke-width="1.2"/>
+</svg>

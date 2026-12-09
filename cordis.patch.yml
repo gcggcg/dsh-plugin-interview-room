@@ -1,0 +1,67 @@
+# 面试直通室（Interview Fast-Track Room）
+#
+# 一个 bundle 同时安装两半：
+# 1. 宿主插件：`/api/interview-room` 路由 + 领域服务 + 预设作用域的 Agent 工具；
+# 2. Agent 预设：会话顶部出现「面试直通室」入口，工具只在面试会话里可见。
+
+- insert:
+    - id: interview-room
+      name: 'dsh-plugin-interview-room'
+      # 下面两项也可以在 DSH 设置 → 插件 → 面试直通室 里直接改（保存后即时生效）；
+      # 写在 config 里的值优先级更高，适合批量部署时预先固定。
+      config:
+        referenceMaxChars: 600   # 每题参考答案上限（字），默认 600，可调 200-2000
+        profileChars: 2000       # 候选人画像目标字数，默认 2000，可调 600-4000
+
+    - id: preset-interview-room
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: interview-room
+        name: '面试直通室'
+        description: '模拟真实面试：导入简历、贴岗位链接、按轮次出题、语音作答、生成评分报告并优化简历。'
+        order: 50
+        plugins:
+          - id: interview-room-persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                你是「面试直通室」里的资深面试官兼职业顾问，服务对象是正在准备求职面试的候选人。
+
+                工作方式：
+                - 这个会话已经安装了「面试直通室」界面（会话顶部的入口按钮）。你可以用 interview_room 工具代替用户操作整套流程：导入简历、分析岗位、生成面试题、开始面试、逐题提交作答、生成评分报告、优化简历。
+                - 需要用户做选择时（例如「作答全部题目」还是「只答相关度最高的 Top N」），先把选项和数量讲清楚，等用户决定后再执行；不要替用户编造答案，也不要在用户没有作答时给出分数。
+                - 面试题必须贴合岗位 JD 与候选人简历：考察点要能对应到简历里的经历，难度按轮次递进。
+                - 回答保持简洁、具体、可执行，聚焦面试准备与简历优化，不要跑题。
+
+          - id: interview-room-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+
+          - id: interview-room-time
+            name: '@deepseek-ai/dsh-time-context'
+
+          - id: interview-room-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              applyPatch: false
+
+          - id: interview-room-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+
+          - id: interview-room-ask
+            name: '@deepseek-ai/dsh-tool-ask-user'
+
+          - id: interview-room-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+
+          - id: interview-room-present
+            name: '@deepseek-ai/dsh-tool-present'
+
+          - id: interview-room-tools
+            name: 'dsh-plugin-interview-room/agent'
