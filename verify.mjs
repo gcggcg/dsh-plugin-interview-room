@@ -23,6 +23,7 @@ const STEPS = [
   { label: '插件配置（DSH 设置面板）', args: ['--test', 'test/config.test.mjs'] },
   { label: '浏览器扩展桥接鉴权与岗位边界', args: ['--test', 'test/browser-bridge.test.mjs'] },
   { label: '浏览器扩展 manifest 与可见 JD 抽取', args: ['--test', 'test/browser-extension.test.mjs'] },
+  { label: '浏览器扩展导出（zip / 会话目录）', args: ['--test', 'test/extension-export.test.mjs'] },
   { label: '完整面试流程（含 PDF 渲染）', args: ['--test', 'test/service-flow.test.mjs'] },
   { label: '轮次选择回归（多选/改选）', args: ['--test', 'test/rounds.test.mjs'] },
   { label: '模型清单与切换接口', args: ['--test', 'test/models.test.mjs'] },

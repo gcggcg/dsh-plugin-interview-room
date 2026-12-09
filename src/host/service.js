@@ -21,6 +21,7 @@ import {
   toRelative,
 } from './paths.js';
 import { advanceStage, listRoomFiles, loadOrCreateState, progressOf, saveState, stageFromState } from './state.js';
+import { buildExtensionZip, writeExtensionFiles } from './extension.js';
 import { buildReportHtml, buildReportMarkdown, escapeHtml, formatTime } from './report.js';
 import {
   publicSpeechSettings,
@@ -1451,6 +1452,27 @@ export function createService(ctx, options = {}) {
   };
 
   /** 主动归档当前会话。 */
+  /**
+   * 把浏览器扩展「发」到用户找得到的地方。
+   * 场景：插件通过 npm 装到别的电脑后，扩展目录埋在 profile 的
+   * node_modules/.pnpm 里，用户根本没法在浏览器里"加载已解压的扩展程序"。
+   * 这里复制一份到当前会话目录（路径直接回给界面显示），同时附带 zip 供下载。
+   * @param {{ sessionId: string, cwd?: string }} input - 会话定位。
+   * @returns {Promise<{ path: string, files: string[], zipBase64: string, zipName: string }>} 扩展位置与压缩包。
+   */
+  const exportExtension = async (input = {}) => {
+    const session = resolveSession(input.sessionId, input.cwd);
+    const layout = roomLayout(session.cwd, session.sessionId);
+    const written = await writeExtensionFiles(path.join(layout.sessionDir, 'browser-extension'));
+    const zip = await buildExtensionZip({ version });
+    return {
+      path: written.path,
+      files: written.files,
+      zipBase64: zip.buffer.toString('base64'),
+      zipName: zip.filename,
+    };
+  };
+
   const archiveSession = async (input = {}) => {
     const session = resolveSession(input.sessionId, input.cwd);
     return lock(`${session.cwd}::${session.sessionId}`, async () => {
@@ -1746,6 +1768,7 @@ export function createService(ctx, options = {}) {
     modelInfo,
     saveModel,
     archiveSession,
+    exportExtension,
     listArchives,
     getArchive,
     deleteArchive,

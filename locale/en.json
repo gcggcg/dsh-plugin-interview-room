@@ -493,5 +493,18 @@
     "modeAll": "All questions",
     "modeTop": "Top {n}",
     "speechHint": "Type instead when voice is unavailable"
+  },
+  "extension": {
+    "title": "Browser extension",
+    "show": "Show",
+    "hide": "Hide",
+    "hint": "The Interview Fast-Track Room ships a small browser extension that reads the job detail page you open on BOSS or Liepin. Click \"Download zip\", unzip it, then open the extensions page in Chrome or Edge, turn on Developer mode and choose \"Load unpacked\" for the unzipped folder. When the plugin is installed from npm the extension files hide deep inside the dependency folder, so this card hands them to you directly.",
+    "download": "Download zip",
+    "export": "Copy to session folder",
+    "working": "Working…",
+    "pathLabel": "Copied to",
+    "copy": "Copy path",
+    "copied": "Copied",
+    "loadHint": "Pick this folder in the browser dialog to load it"
   }
 }

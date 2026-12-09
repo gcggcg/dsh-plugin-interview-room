@@ -1312,6 +1312,11 @@ check('配置项含参考答案上限与画像字数', source.indexOf('rounds.se
 check('配置只读时给出提示', source.indexOf('rounds.settingsReadonly') >= 0);
 check('planStop 接口已接入', source.indexOf("api.planStop") >= 0 && source.indexOf("'/plan/stop'") >= 0);
 
+// 浏览器扩展导出：npm 安装后扩展目录藏在依赖里，界面要能一键拿走
+check('扩展导出接口已接入', source.indexOf("'/extension/export'") >= 0 && source.indexOf('api.exportExtension') >= 0);
+check('扩展卡片存在', source.indexOf('extension.title') >= 0 && source.indexOf('extension.download') >= 0);
+check('扩展 zip 可直接下载', source.indexOf('base64ToBytes') >= 0 && source.indexOf("anchor.download") >= 0);
+
 const total = passed + failures.length;
 console.log('\n' + '='.repeat(64));
 console.log('结果：' + passed + ' / ' + total + ' 通过');

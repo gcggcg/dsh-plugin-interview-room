@@ -94,6 +94,7 @@ function diag(message) {
       archives: 30000,
       archiveGet: 30000,
       archiveDelete: 30000,
+      extension: 30000,
     };
 
     /** 统一错误对象：code/message 直接来自宿主，可原样展示。 */
@@ -372,6 +373,18 @@ function diag(message) {
             cwd: cwd,
             id: id,
           }, TIMEOUT.archiveDelete, signal);
+        },
+
+        /**
+         * 导出浏览器扩展：宿主复制一份到会话目录，同时返回 zip 的 base64。
+         * 界面据此既能让用户"下载 zip"，也能直接告诉用户解压后的绝对路径。
+         * @param {string} sessionId - 会话标识。
+         * @param {string} cwd - 工作目录（可空）。
+         * @param {AbortSignal} [signal] - 外部取消信号。
+         * @returns {Promise<object>} { path, files, zipBase64, zipName } 信封。
+         */
+        exportExtension(sessionId, cwd, signal) {
+          return post('/extension/export', { sessionId: sessionId, cwd: cwd }, TIMEOUT.extension, signal);
         },
 
         resume(sessionId, cwd, file, signal) {

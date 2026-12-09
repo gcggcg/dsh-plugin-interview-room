@@ -958,6 +958,22 @@
               return ok;
             });
           },
+          /**
+           * 导出浏览器扩展：宿主复制一份到会话目录并回传 zip 的 base64。
+           * 界面拿到结果后自己决定"下载 zip"还是"显示路径"。
+           * @returns {Promise<object|null>} 信封 { path, files, zipBase64, zipName }。
+           */
+          exportExtension: () => {
+            dispatch({ type: 'busy', key: 'extension' });
+            return api.exportExtension(sessionId, cwd).then((envelope) => {
+              dispatch({ type: 'busy', key: '' });
+              return envelope && envelope.path ? envelope : null;
+            }).catch((err) => {
+              dispatch({ type: 'busy', key: '' });
+              dispatch({ type: 'notice', notice: noticeForError(err) });
+              return null;
+            });
+          },
         };
         return self;
       }, [api, sessionId, cwd, load, mutate]);

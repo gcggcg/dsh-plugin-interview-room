@@ -59,6 +59,7 @@ const ENDPOINTS = {
   '/models': 'modelInfo',
   '/model': 'saveModel',
   '/archive': 'archiveSession',
+  '/extension/export': 'exportExtension',
   '/archives': 'listArchives',
   '/archive/get': 'getArchive',
   '/archive/delete': 'deleteArchive',

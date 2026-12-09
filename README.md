@@ -252,6 +252,20 @@ verify.mjs         一键离线自检
 - **只读降级**：极少数宿主版本没有 `configEditor`，卡片会自动变成只读并提示去改 `cordis.patch.yml`，不会假装保存成功。
 - **两条入口共存**：DSH 自带「设置 → 插件 → 面试直通室」表单（`export const Config` 声明的）仍然有效；卡片只是让用户在用到这两项的地方顺手就能改。
 
+## 交互细节（v0.13.0）：浏览器扩展跟着插件走，一键拿走
+
+从 npm 安装时，扩展文件确实落盘了，但位置是 profile 的虚拟依赖目录：
+
+```
+<DSH profile>\node_modules\.pnpm\dsh-plugin-interview-room@x.y.z\node_modules\dsh-plugin-interview-room\browser-extension\
+```
+
+`node_modules` 藏在里面，Chrome / Edge 的「加载已解压的扩展程序」对话框基本点不进去。v0.13.0 在「面试轮次」页的「插件设置」卡片下面加了**浏览器扩展**卡片（默认收起）：
+
+- **下载 zip**：宿主把 `browser-extension/` 打成 `interview-room-extension-<版本>.zip` 交给浏览器下载；解压后在扩展管理页打开「开发者模式」→「加载已解压的扩展程序」，选中解压出来的文件夹即可。
+- **复制到会话目录**：同样的文件写进 `.interview-room/sessions/<会话>/browser-extension/`，卡片直接显示绝对路径，并提供「复制路径」，方便在文件选择框里粘贴直达。
+- 实现：新增 `src/host/extension.js`（读文件 / 落盘 / 打 zip）与 `/api/interview-room/extension/export` 接口，zip 复用文档模块的 `createZip`；整个过程不联网、不需要平台登录态。
+
 ## 已知边界
 
 - **扫描件 / 图片型 PDF** 抽不出文字：会明确提示「把内容粘贴到输入框或换文字版 PDF」。
@@ -264,6 +278,7 @@ verify.mjs         一键离线自检
 
 ## 验证记录
 
+- 0.13.0 源码验证：`node --test` 114 例全绿（新增 `test/extension-export.test.mjs` 2 例：复制到会话目录 + zip 条目齐全、重复导出幂等）；`node verify.mjs` 全部通过、smoke 224/224（新增「扩展导出接口已接入」「扩展卡片存在」「扩展 zip 可直接下载」）；`client.js` 重新构建（8068 行 / 396.9 KB / 12 片段）。
 - 0.12.0 源码验证：`node verify.mjs` 全部通过、smoke 221/221（新增「保存配置接口已接入」「设置卡片展示标题」「设置卡片默认收起」「不支持写回时展示只读态」「配置项含参考答案上限与画像字数」「配置只读时给出提示」与 8 个词典键检查）；新增 `test/room-settings.test.mjs` 7 例（默认值、无写回器 503、写回即生效、越界夹取、写回失败 400、`createSettingsStore` 缺依赖时降级、按 Host Service 合同合并「继承值 + 覆盖值 + 补丁」）；`client.js` 重新构建（7891 行 / 388.8 KB / 12 片段）。
 - 0.11.0 源码验证：`node verify.mjs` 全部通过；新增 `test/config.test.mjs` 3 例（Config 字段与默认值、中文说明、越界夹取与非法值兜底）；宿主入口冒烟同时验证 `Config` 可从包入口导出。
 - 0.10.0 源码验证：`node --test` 全绿（新增 `test/plan-control.test.mjs` 4 例：Top 题量与轮次覆盖、Top 校验、生成中停止后保留已生成题、点开始面试自动打断）；`node verify.mjs` 退出码 0、smoke 206/206（新增题量卡片、停止按钮、图标与 `/plan/stop` 接口检查）。

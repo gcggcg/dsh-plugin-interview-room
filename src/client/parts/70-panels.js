@@ -739,6 +739,127 @@
      * 这两项决定“一道题的参考答案写多长、画像写多细”，是用户装完插件最常想调的东西，
      * 所以放进界面而不是让他去改 profile 的 cordis.patch.yml（除了 DSH 不支持写回的情况）。
      */
+    /**
+     * 浏览器扩展卡片：插件装在别人电脑上时，扩展目录埋在 node_modules 深处，
+     * 用户找不到也就没法"加载已解压的扩展程序"。这里给两条出口：
+     * 下载 zip（解压即用），或复制到会话目录并把绝对路径显示出来。
+     */
+    function ExtensionCard(props) {
+      const t = props.t || fallbackT;
+      const store = props.store || {};
+      const actions = props.actions || {};
+      const busy = store.busy === 'extension';
+      const [result, setResult] = React.useState(null);
+      const [copied, setCopied] = React.useState(false);
+      const [open, setOpen] = React.useState(false);
+
+      /** base64 → 字节，用于在浏览器里直接触发下载。 */
+      function base64ToBytes(text) {
+        const binary = typeof atob === 'function' ? atob(text) : '';
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+        return bytes;
+      }
+
+      function saveZip(payload) {
+        try {
+          const blob = new Blob([base64ToBytes(String(payload.zipBase64 || ''))], { type: 'application/zip' });
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement('a');
+          anchor.href = url;
+          anchor.download = String(payload.zipName || 'interview-room-extension.zip');
+          document.body.appendChild(anchor);
+          anchor.click();
+          document.body.removeChild(anchor);
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+        } catch (err) {
+          /* 下载失败不影响已经落盘的目录，路径仍然可用 */
+        }
+      }
+
+      function run(download) {
+        if (busy || !actions.exportExtension) return;
+        actions.exportExtension().then((payload) => {
+          if (!payload) return;
+          setResult(payload);
+          setCopied(false);
+          if (download) saveZip(payload);
+        });
+      }
+
+      function copyPath() {
+        const value = result && result.path ? String(result.path) : '';
+        if (!value) return;
+        try {
+          navigator.clipboard.writeText(value);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        } catch (err) {
+          /* 剪贴板不可用时用户仍可手动选中 */
+        }
+      }
+
+      const pathText = result && result.path ? String(result.path) : '';
+      const fileCount = result && Array.isArray(result.files) ? result.files.length : 0;
+
+      return h('div', { className: 'ir-card', style: { marginTop: 14, padding: '10px 12px' } },
+        h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
+          h('span', { className: 'ir-cardTitle', style: { margin: 0 } },
+            h(IrIcon, { name: 'link', size: 13 }), t('extension.title')),
+          h('button', {
+            type: 'button',
+            className: 'ir-btn ir-btn--sm ir-btn--ghost',
+            onClick: () => setOpen((prev) => !prev),
+          }, h(IrIcon, { name: 'chevronDown', size: 12, style: { transform: open ? 'rotate(180deg)' : 'none' } }),
+            open ? t('extension.hide') : t('extension.show')),
+        ),
+        open
+          ? h('div', { style: { marginTop: 10 } },
+            h('p', { className: 'ir-note' }, t('extension.hint')),
+            h('div', { className: 'ir-btnRow', style: { marginTop: 10 } },
+              h('button', {
+                type: 'button',
+                className: 'ir-btn ir-btn--sm ir-btn--gold',
+                disabled: busy,
+                onClick: () => run(true),
+              }, h(IrIcon, { name: 'download', size: 12 }), busy ? t('extension.working') : t('extension.download')),
+              h('button', {
+                type: 'button',
+                className: 'ir-btn ir-btn--sm',
+                disabled: busy,
+                onClick: () => run(false),
+              }, h(IrIcon, { name: 'archive', size: 12 }), t('extension.export')),
+            ),
+            pathText
+              ? h('div', { style: { marginTop: 10 } },
+                h('div', { className: 'ir-note' }, t('extension.pathLabel') + '（' + fileCount + ' 个文件）'),
+                h('code', {
+                  style: {
+                    display: 'block',
+                    marginTop: 4,
+                    padding: '6px 8px',
+                    borderRadius: 6,
+                    background: 'var(--dsw-alias-bg-sunken, rgba(127,127,127,0.12))',
+                    fontSize: 12,
+                    wordBreak: 'break-all',
+                    userSelect: 'all',
+                  },
+                }, pathText),
+                h('div', { className: 'ir-btnRow', style: { marginTop: 8 } },
+                  h('button', {
+                    type: 'button',
+                    className: 'ir-btn ir-btn--sm ir-btn--ghost',
+                    onClick: copyPath,
+                  }, copied ? t('extension.copied') : t('extension.copy')),
+                  h('span', { className: 'ir-note' }, t('extension.loadHint')),
+                ),
+              )
+              : null,
+          )
+          : null,
+      );
+    }
+
     function RoomSettingsCard(props) {
       const t = props.t || fallbackT;
       const store = props.store || {};
@@ -1141,6 +1262,7 @@
           )
           : null,
         h(RoomSettingsCard, { t: t, store: props.store, actions: props.actions }),
+        h(ExtensionCard, { t: t, store: props.store, actions: props.actions }),
         activeBlock,
         planBlock,
         !plan && !busyPlan

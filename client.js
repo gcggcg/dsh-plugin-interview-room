@@ -1,7 +1,7 @@
 /* ============================================================================
  * 面试直通室 · client.js（自动生成，请勿直接修改）
  * 源文件：src/client/parts/*.js；构建：node test/client/build-client.mjs
- * 生成时间：2026-12-09T02:05:51.982Z
+ * 生成时间：2026-12-09T06:53:07.117Z
  * ========================================================================== */
 /* ---- 00-head.js ---- */
 /* ============================================================================
@@ -822,6 +822,19 @@ window.__ModuleLoader__.load({
     "modeAll": "全部作答",
     "modeTop": "Top {n}",
     "speechHint": "语音不可用时可手写"
+  },
+  "extension": {
+    "title": "浏览器扩展",
+    "show": "展开",
+    "hide": "收起",
+    "hint": "「面试直通室」自带一个浏览器扩展，用来读取你在 BOSS / 猎聘 打开的职位详情页。点「下载 zip」解压后，在 Chrome 或 Edge 的扩展管理页打开「开发者模式」→「加载已解压的扩展程序」，选中解压出来的文件夹即可。插件通过 npm 安装时，扩展文件藏在依赖目录里不好找，所以在这里提供一键拿走。",
+    "download": "下载 zip",
+    "export": "复制到会话目录",
+    "working": "处理中…",
+    "pathLabel": "已复制到这里",
+    "copy": "复制路径",
+    "copied": "已复制",
+    "loadHint": "在浏览器里选中这个文件夹即可加载"
   }
 };
     const en = {
@@ -1319,6 +1332,19 @@ window.__ModuleLoader__.load({
     "modeAll": "All questions",
     "modeTop": "Top {n}",
     "speechHint": "Type instead when voice is unavailable"
+  },
+  "extension": {
+    "title": "Browser extension",
+    "show": "Show",
+    "hide": "Hide",
+    "hint": "The Interview Fast-Track Room ships a small browser extension that reads the job detail page you open on BOSS or Liepin. Click \"Download zip\", unzip it, then open the extensions page in Chrome or Edge, turn on Developer mode and choose \"Load unpacked\" for the unzipped folder. When the plugin is installed from npm the extension files hide deep inside the dependency folder, so this card hands them to you directly.",
+    "download": "Download zip",
+    "export": "Copy to session folder",
+    "working": "Working…",
+    "pathLabel": "Copied to",
+    "copy": "Copy path",
+    "copied": "Copied",
+    "loadHint": "Pick this folder in the browser dialog to load it"
   }
 };
 
@@ -1959,6 +1985,7 @@ function diag(message) {
       archives: 30000,
       archiveGet: 30000,
       archiveDelete: 30000,
+      extension: 30000,
     };
 
     /** 统一错误对象：code/message 直接来自宿主，可原样展示。 */
@@ -2237,6 +2264,18 @@ function diag(message) {
             cwd: cwd,
             id: id,
           }, TIMEOUT.archiveDelete, signal);
+        },
+
+        /**
+         * 导出浏览器扩展：宿主复制一份到会话目录，同时返回 zip 的 base64。
+         * 界面据此既能让用户"下载 zip"，也能直接告诉用户解压后的绝对路径。
+         * @param {string} sessionId - 会话标识。
+         * @param {string} cwd - 工作目录（可空）。
+         * @param {AbortSignal} [signal] - 外部取消信号。
+         * @returns {Promise<object>} { path, files, zipBase64, zipName } 信封。
+         */
+        exportExtension(sessionId, cwd, signal) {
+          return post('/extension/export', { sessionId: sessionId, cwd: cwd }, TIMEOUT.extension, signal);
         },
 
         resume(sessionId, cwd, file, signal) {
@@ -3724,6 +3763,22 @@ function diag(message) {
               /* 宿主只回删除结果，列表再拉一次，保证与磁盘一致。 */
               self.loadArchives();
               return ok;
+            });
+          },
+          /**
+           * 导出浏览器扩展：宿主复制一份到会话目录并回传 zip 的 base64。
+           * 界面拿到结果后自己决定"下载 zip"还是"显示路径"。
+           * @returns {Promise<object|null>} 信封 { path, files, zipBase64, zipName }。
+           */
+          exportExtension: () => {
+            dispatch({ type: 'busy', key: 'extension' });
+            return api.exportExtension(sessionId, cwd).then((envelope) => {
+              dispatch({ type: 'busy', key: '' });
+              return envelope && envelope.path ? envelope : null;
+            }).catch((err) => {
+              dispatch({ type: 'busy', key: '' });
+              dispatch({ type: 'notice', notice: noticeForError(err) });
+              return null;
             });
           },
         };
@@ -5367,6 +5422,127 @@ function diag(message) {
      * 这两项决定“一道题的参考答案写多长、画像写多细”，是用户装完插件最常想调的东西，
      * 所以放进界面而不是让他去改 profile 的 cordis.patch.yml（除了 DSH 不支持写回的情况）。
      */
+    /**
+     * 浏览器扩展卡片：插件装在别人电脑上时，扩展目录埋在 node_modules 深处，
+     * 用户找不到也就没法"加载已解压的扩展程序"。这里给两条出口：
+     * 下载 zip（解压即用），或复制到会话目录并把绝对路径显示出来。
+     */
+    function ExtensionCard(props) {
+      const t = props.t || fallbackT;
+      const store = props.store || {};
+      const actions = props.actions || {};
+      const busy = store.busy === 'extension';
+      const [result, setResult] = React.useState(null);
+      const [copied, setCopied] = React.useState(false);
+      const [open, setOpen] = React.useState(false);
+
+      /** base64 → 字节，用于在浏览器里直接触发下载。 */
+      function base64ToBytes(text) {
+        const binary = typeof atob === 'function' ? atob(text) : '';
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+        return bytes;
+      }
+
+      function saveZip(payload) {
+        try {
+          const blob = new Blob([base64ToBytes(String(payload.zipBase64 || ''))], { type: 'application/zip' });
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement('a');
+          anchor.href = url;
+          anchor.download = String(payload.zipName || 'interview-room-extension.zip');
+          document.body.appendChild(anchor);
+          anchor.click();
+          document.body.removeChild(anchor);
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+        } catch (err) {
+          /* 下载失败不影响已经落盘的目录，路径仍然可用 */
+        }
+      }
+
+      function run(download) {
+        if (busy || !actions.exportExtension) return;
+        actions.exportExtension().then((payload) => {
+          if (!payload) return;
+          setResult(payload);
+          setCopied(false);
+          if (download) saveZip(payload);
+        });
+      }
+
+      function copyPath() {
+        const value = result && result.path ? String(result.path) : '';
+        if (!value) return;
+        try {
+          navigator.clipboard.writeText(value);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        } catch (err) {
+          /* 剪贴板不可用时用户仍可手动选中 */
+        }
+      }
+
+      const pathText = result && result.path ? String(result.path) : '';
+      const fileCount = result && Array.isArray(result.files) ? result.files.length : 0;
+
+      return h('div', { className: 'ir-card', style: { marginTop: 14, padding: '10px 12px' } },
+        h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
+          h('span', { className: 'ir-cardTitle', style: { margin: 0 } },
+            h(IrIcon, { name: 'link', size: 13 }), t('extension.title')),
+          h('button', {
+            type: 'button',
+            className: 'ir-btn ir-btn--sm ir-btn--ghost',
+            onClick: () => setOpen((prev) => !prev),
+          }, h(IrIcon, { name: 'chevronDown', size: 12, style: { transform: open ? 'rotate(180deg)' : 'none' } }),
+            open ? t('extension.hide') : t('extension.show')),
+        ),
+        open
+          ? h('div', { style: { marginTop: 10 } },
+            h('p', { className: 'ir-note' }, t('extension.hint')),
+            h('div', { className: 'ir-btnRow', style: { marginTop: 10 } },
+              h('button', {
+                type: 'button',
+                className: 'ir-btn ir-btn--sm ir-btn--gold',
+                disabled: busy,
+                onClick: () => run(true),
+              }, h(IrIcon, { name: 'download', size: 12 }), busy ? t('extension.working') : t('extension.download')),
+              h('button', {
+                type: 'button',
+                className: 'ir-btn ir-btn--sm',
+                disabled: busy,
+                onClick: () => run(false),
+              }, h(IrIcon, { name: 'archive', size: 12 }), t('extension.export')),
+            ),
+            pathText
+              ? h('div', { style: { marginTop: 10 } },
+                h('div', { className: 'ir-note' }, t('extension.pathLabel') + '（' + fileCount + ' 个文件）'),
+                h('code', {
+                  style: {
+                    display: 'block',
+                    marginTop: 4,
+                    padding: '6px 8px',
+                    borderRadius: 6,
+                    background: 'var(--dsw-alias-bg-sunken, rgba(127,127,127,0.12))',
+                    fontSize: 12,
+                    wordBreak: 'break-all',
+                    userSelect: 'all',
+                  },
+                }, pathText),
+                h('div', { className: 'ir-btnRow', style: { marginTop: 8 } },
+                  h('button', {
+                    type: 'button',
+                    className: 'ir-btn ir-btn--sm ir-btn--ghost',
+                    onClick: copyPath,
+                  }, copied ? t('extension.copied') : t('extension.copy')),
+                  h('span', { className: 'ir-note' }, t('extension.loadHint')),
+                ),
+              )
+              : null,
+          )
+          : null,
+      );
+    }
+
     function RoomSettingsCard(props) {
       const t = props.t || fallbackT;
       const store = props.store || {};
@@ -5769,6 +5945,7 @@ function diag(message) {
           )
           : null,
         h(RoomSettingsCard, { t: t, store: props.store, actions: props.actions }),
+        h(ExtensionCard, { t: t, store: props.store, actions: props.actions }),
         activeBlock,
         planBlock,
         !plan && !busyPlan
