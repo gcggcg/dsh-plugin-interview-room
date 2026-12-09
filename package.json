@@ -4,6 +4,7 @@
   "private": true,
   "description": "面试直通室：在 DeepSeek Harness 里新增「面试直通室」Agent 预设，提供简历导入、岗位链接分析（BOSS直聘/猎聘可用配套扩展读取详情页）、多轮面试、语音与录音文件作答、评分报告与简历优化的一站式模拟面试房间。",
   "license": "MIT",
+  "author": "gcggcg",
   "type": "module",
   "main": "index.js",
   "exports": {
