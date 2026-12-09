@@ -8,6 +8,26 @@
 
 所有产物都落在**当前会话工作目录**下的 `.interview-room/` 里；插件不使用自己的远端服务器，评分与优化复用你已经在 DSH 里绑定的模型（相关文本会发送给该模型 provider）。
 
+## 界面预览
+
+| 简历导入 | 岗位查询（扩展入口在登录平台下方） |
+| --- | --- |
+| ![简历导入](docs/01-resume.png) | ![岗位查询](docs/02-job.png) |
+
+| 浏览器扩展（一键下载 zip / 复制目录） | 面试轮次与出题进度 |
+| --- | --- |
+| ![浏览器扩展](docs/07-extension.png) | ![面试轮次](docs/03-rounds.png) |
+
+| 模拟面试（支持语音作答与上传录音） | 评分报告 |
+| --- | --- |
+| ![模拟面试](docs/04-interview.png) | ![评分报告](docs/05-report.png) |
+
+| 简历优化 |
+| --- |
+| ![简历优化](docs/06-optimize.png) |
+
+> 截图在离屏页面里用宿主同一套 React 与 CSS 渲染，数据是演示数据，与真实使用时的界面一致。
+
 ---
 
 ## 安装
@@ -252,7 +272,7 @@ verify.mjs         一键离线自检
 - **只读降级**：极少数宿主版本没有 `configEditor`，卡片会自动变成只读并提示去改 `cordis.patch.yml`，不会假装保存成功。
 - **两条入口共存**：DSH 自带「设置 → 插件 → 面试直通室」表单（`export const Config` 声明的）仍然有效；卡片只是让用户在用到这两项的地方顺手就能改。
 
-## 交互细节（v0.13.0）：浏览器扩展跟着插件走，一键拿走
+## 交互细节（v0.13.0 起）：浏览器扩展跟着插件走，一键拿走
 
 从 npm 安装时，扩展文件确实落盘了，但位置是 profile 的虚拟依赖目录：
 
@@ -260,7 +280,7 @@ verify.mjs         一键离线自检
 <DSH profile>\node_modules\.pnpm\dsh-plugin-interview-room@x.y.z\node_modules\dsh-plugin-interview-room\browser-extension\
 ```
 
-`node_modules` 藏在里面，Chrome / Edge 的「加载已解压的扩展程序」对话框基本点不进去。v0.13.0 在「面试轮次」页的「插件设置」卡片下面加了**浏览器扩展**卡片（默认收起）：
+`node_modules` 藏在里面，Chrome / Edge 的「加载已解压的扩展程序」对话框基本点不进去。v0.13.0 在「面试轮次」页加了**浏览器扩展**卡片（默认收起），v0.13.1 起挪到**「岗位查询」页**、紧跟在「选择需要登录的招聘平台」下方——扩展本来就是给这个页面取 JD 用的，放在这里更顺：
 
 - **下载 zip**：宿主把 `browser-extension/` 打成 `interview-room-extension-<版本>.zip` 交给浏览器下载；解压后在扩展管理页打开「开发者模式」→「加载已解压的扩展程序」，选中解压出来的文件夹即可。
 - **复制到会话目录**：同样的文件写进 `.interview-room/sessions/<会话>/browser-extension/`，卡片直接显示绝对路径，并提供「复制路径」，方便在文件选择框里粘贴直达。
@@ -278,6 +298,7 @@ verify.mjs         一键离线自检
 
 ## 验证记录
 
+- 0.13.1 源码验证：扩展卡片从「面试轮次」页挪到「岗位查询」页（登录平台下方），`ExtensionCard` 增加 `defaultOpen` 便于截图/演示；新增 `docs/` 七张界面截图并在 README 顶部加入预览表格。`node --test` 114 例全绿；`node verify.mjs` 224/224 通过；`client.js` 重新构建（8069 行 / 397.0 KB / 12 片段）。
 - 0.13.0 源码验证：`node --test` 114 例全绿（新增 `test/extension-export.test.mjs` 2 例：复制到会话目录 + zip 条目齐全、重复导出幂等）；`node verify.mjs` 全部通过、smoke 224/224（新增「扩展导出接口已接入」「扩展卡片存在」「扩展 zip 可直接下载」）；`client.js` 重新构建（8068 行 / 396.9 KB / 12 片段）。
 - 0.12.0 源码验证：`node verify.mjs` 全部通过、smoke 221/221（新增「保存配置接口已接入」「设置卡片展示标题」「设置卡片默认收起」「不支持写回时展示只读态」「配置项含参考答案上限与画像字数」「配置只读时给出提示」与 8 个词典键检查）；新增 `test/room-settings.test.mjs` 7 例（默认值、无写回器 503、写回即生效、越界夹取、写回失败 400、`createSettingsStore` 缺依赖时降级、按 Host Service 合同合并「继承值 + 覆盖值 + 补丁」）；`client.js` 重新构建（7891 行 / 388.8 KB / 12 片段）。
 - 0.11.0 源码验证：`node verify.mjs` 全部通过；新增 `test/config.test.mjs` 3 例（Config 字段与默认值、中文说明、越界夹取与非法值兜底）；宿主入口冒烟同时验证 `Config` 可从包入口导出。

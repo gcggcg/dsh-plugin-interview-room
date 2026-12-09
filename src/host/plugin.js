@@ -44,7 +44,7 @@ function modelPrefsPath() {
 export const inject = [];
 
 /** 插件版本（与 package.json 保持一致；改版本号时两处一起改）。 */
-export const VERSION = '0.13.0';
+export const VERSION = '0.13.1';
 
 /** 读取磁盘上的 package.json 版本，用来发现「代码已更新但进程仍在跑旧模块」。 */
 function readDiskVersion() {

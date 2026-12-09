@@ -1,7 +1,7 @@
 /* ============================================================================
  * 面试直通室 · client.js（自动生成，请勿直接修改）
  * 源文件：src/client/parts/*.js；构建：node test/client/build-client.mjs
- * 生成时间：2026-12-09T06:53:07.117Z
+ * 生成时间：2026-12-09T08:29:12.042Z
  * ========================================================================== */
 /* ---- 00-head.js ---- */
 /* ============================================================================
@@ -5230,6 +5230,7 @@ function diag(message) {
           )
           : null,
         bridgePanel,
+        h(ExtensionCard, { t: t, store: props.store, actions: props.actions }),
         h('div', { className: 'ir-field' },
           h('label', { className: 'ir-label', htmlFor: 'ir-job-url' },
             h(IrIcon, { name: 'link', size: 12 }),
@@ -5434,7 +5435,8 @@ function diag(message) {
       const busy = store.busy === 'extension';
       const [result, setResult] = React.useState(null);
       const [copied, setCopied] = React.useState(false);
-      const [open, setOpen] = React.useState(false);
+      // defaultOpen 只给截图/演示场景用，正常使用默认收起。
+      const [open, setOpen] = React.useState(Boolean(props.defaultOpen));
 
       /** base64 → 字节，用于在浏览器里直接触发下载。 */
       function base64ToBytes(text) {
@@ -5552,7 +5554,7 @@ function diag(message) {
       const [reference, setReference] = React.useState(current ? current.referenceMaxChars : 600);
       const [profileChars, setProfileChars] = React.useState(current ? current.profileChars : 2000);
       const [result, setResult] = React.useState(null);
-      const [open, setOpen] = React.useState(false);
+      const [open, setOpen] = React.useState(Boolean(props.defaultOpen));
       const busy = store.busy === 'settings-save';
 
       // 宿主回传新的生效值（含别的窗口改的）时同步输入框。
@@ -5945,7 +5947,6 @@ function diag(message) {
           )
           : null,
         h(RoomSettingsCard, { t: t, store: props.store, actions: props.actions }),
-        h(ExtensionCard, { t: t, store: props.store, actions: props.actions }),
         activeBlock,
         planBlock,
         !plan && !busyPlan
