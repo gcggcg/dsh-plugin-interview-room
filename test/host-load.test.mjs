@@ -1,6 +1,6 @@
 /**
  * 宿主半区安装冒烟：用假的 cordis 上下文加载真正的 `index.js`，
- * 断言服务登记、路由注册、健康检查与鉴权顺序，全部离线。
+ * 断言服务登记、新版 WebServer 路由鉴权声明、扩展桥接中间件与健康检查，全部离线。
  */
 
 import assert from 'node:assert/strict';
@@ -16,17 +16,16 @@ import { getActiveService } from '../src/host/registry.js';
 function createFakeCtx() {
   const disposers = [];
   const routes = [];
+  const listeners = [];
   const logs = [];
   const services = new Map([
-    [
-      'connection',
-      {
-        requestRejection(req) {
-          return req.headers.cookie === 'ok=1' ? undefined : 401;
-        },
+    ['webServer', {
+      getOrigin: () => 'http://127.0.0.1:56492',
+      register(route) {
+        routes.push(route);
+        return () => { route.disposed = true; };
       },
-    ],
-    ['webServer', { getOrigin: () => 'http://127.0.0.1:56492', register(route) { routes.push(route); return () => {}; } }],
+    }],
     ['agentDefaultModel', { currentSelection: () => ({ provider: 'p', model: 'm' }) }],
   ]);
   const ctx = {
@@ -46,10 +45,17 @@ function createFakeCtx() {
       ctx.injected = deps;
       callback(ctx);
     },
+    on: (event, listener) => {
+      listeners.push([event, listener]);
+      return () => {
+        const at = listeners.findIndex(([name, registered]) => name === event && registered === listener);
+        if (at >= 0) listeners.splice(at, 1);
+      };
+    },
   };
   // 真实 cordis 会把依赖服务挂到子上下文上，这里同样暴露成属性。
   for (const [key, value] of services) ctx[key] = value;
-  return { ctx, disposers, routes, logs, services };
+  return { ctx, disposers, routes, logs, listeners, services };
 }
 
 /** 构造假响应对象，收集状态与载荷。 */
@@ -102,58 +108,75 @@ test('宿主入口导出稳定标识', () => {
 });
 
 test('apply 注册服务与路由，并在卸载时清理', async () => {
-  const { ctx, disposers, routes, logs } = createFakeCtx();
+  const { ctx, disposers, routes, logs, listeners } = createFakeCtx();
   apply(ctx, {});
   assert.deepEqual(ctx.injected, ['webServer']);
-  assert.equal(routes.length, 2);
-  const apiRoute = routes.find((route) => route.kind === 'prefix');
-  const extensionRoute = routes.find((route) => route.kind === 'exact');
+  assert.equal(routes.length, 1);
+  const apiRoute = routes[0];
+  assert.equal(apiRoute.kind, 'prefix');
   assert.equal(apiRoute.path, '/api/interview-room');
+  assert.equal(apiRoute.auth, 'required');
   assert.equal(typeof apiRoute.handler, 'function');
-  assert.equal(extensionRoute.path, '/api/interview-room/extension/bridge');
-  assert.equal(typeof extensionRoute.handler, 'function');
+  // 扩展桥接在路由查找之前由 webserver/request 中间件处理；不能再注册成路由，
+  // 否则新版 Connection 的同源围栏会在 handler 之前拒绝 chrome-extension:// 请求。
+  assert.equal(routes.some((route) => route.path.includes('/extension/bridge')), false);
+  const bridgeListeners = listeners.filter(([event]) => event === 'webserver/request');
+  assert.equal(bridgeListeners.length, 1);
+  const bridgeListener = bridgeListeners[0][1];
+  assert.equal(typeof bridgeListener, 'function');
   assert.equal(getActiveService() !== null, true);
   assert.equal(ctx.interviewRoom, getActiveService());
   assert.ok(logs.some(([, message]) => message.includes('面试直通室已加载')));
 
   const handler = apiRoute.handler;
-  // 无 cookie：鉴权拒绝
-  const denied = createFakeRes();
-  await handler(createFakeReq(), denied);
-  assert.equal(denied.statusCode, 401);
-
-  // 浏览器配对控制仍是 DSH Host 鉴权接口；只有独立扩展 bridge route 使用窄 token。
-  const controlDenied = createFakeRes();
-  await handler(createFakeReq({ method: 'POST', url: '/api/interview-room/extension/pairing', contentType: 'application/json', body: '{"sessionId":"s1"}' }), controlDenied);
-  assert.equal(controlDenied.statusCode, 401);
-
-  // 有 cookie：健康检查
+  // handler 直接调用时不再自行鉴权：Cookie/Host/Origin 由 WebServer 的 auth:'required'
+  // 在进入 handler 前完成（见上面的断言）。
   const healthy = createFakeRes();
-  await handler(createFakeReq({ cookie: 'ok=1' }), healthy);
+  await handler(createFakeReq(), healthy);
   assert.equal(healthy.statusCode, 200);
   assert.deepEqual(healthy.json(), { ok: true, plugin: 'interview-room', version: VERSION });
 
   // 未知端点
   const missing = createFakeRes();
-  await handler(createFakeReq({ cookie: 'ok=1', url: '/api/interview-room/nope' }), missing);
+  await handler(createFakeReq({ url: '/api/interview-room/nope' }), missing);
   assert.equal(missing.statusCode, 404);
   assert.equal(missing.json().error.code, 'route/not-found');
 
   // 业务端点在没有会话时给出可读中文错误（不是 500 崩溃）
   const noSession = createFakeRes();
   await handler(
-    createFakeReq({ cookie: 'ok=1', method: 'POST', url: '/api/interview-room/state', contentType: 'application/json', body: '{}' }),
+    createFakeReq({ method: 'POST', url: '/api/interview-room/state', contentType: 'application/json', body: '{}' }),
     noSession,
   );
   assert.equal(noSession.statusCode, 400);
   assert.equal(noSession.json().error.code, 'SESSION/INVALID');
   assert.match(noSession.json().error.message, /会话标识/);
 
+  // 桥接中间件只认领自己的精确路径，其余请求必须 next() 交还 WebServer。
+  let nextCalls = 0;
+  const next = async () => { nextCalls += 1; };
+  const unrelated = createFakeRes();
+  await bridgeListener(createFakeReq({ url: '/api/interview-room/health' }), unrelated, next);
+  assert.equal(nextCalls, 1);
+  assert.equal(unrelated.statusCode, 0);
+
+  // 非配套扩展 Origin 的桥接请求由桥接自身拒绝，且不会流入业务路由。
+  const forbidden = createFakeRes();
+  await bridgeListener(
+    createFakeReq({ method: 'POST', url: '/api/interview-room/extension/bridge', contentType: 'application/json', body: '{"action":"pair","code":"x"}' }),
+    forbidden,
+    next,
+  );
+  assert.equal(forbidden.statusCode, 403);
+  assert.equal(nextCalls, 1);
+
   // 卸载：服务登记被清空
   for (const [label, dispose] of disposers) {
     assert.equal(typeof dispose, 'function', `${label} 应返回清理函数`);
     dispose();
   }
+  assert.equal(listeners.length, 0);
+  assert.equal(apiRoute.disposed, true);
   assert.equal(getActiveService(), null);
   assert.equal(ctx.interviewRoom, undefined);
 });

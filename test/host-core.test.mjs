@@ -183,7 +183,7 @@ test('errors: 归一化与 sessionId 校验', () => {
   assert.throws(() => requireSessionId(''), (error) => error instanceof InterviewRoomError);
 });
 
-test('http: 鉴权、404、405、真实方法的成功与失败', async (t) => {
+test('http: 404、405、真实方法的成功与失败', async (t) => {
   const calls = [];
   const service = {
     version: '0.1.0-test',
@@ -197,10 +197,7 @@ test('http: 鉴权、404、405、真实方法的成功与失败', async (t) => {
     testSpeech: async (payload) => ({ ok: true, result: { ok: true, message: '连接成功', echo: payload?.settings?.model } }),
     saveSpeechSettings: async (payload) => ({ ok: true, settings: { enabled: payload?.settings?.enabled === true } }),
   };
-  const handler = createHandler(
-    { get: () => ({ requestRejection: () => undefined }) },
-    { getService: () => service },
-  );
+  const handler = createHandler({}, { getService: () => service });
 
   /** 发一次请求。 */
   const call = async (options) => {
@@ -281,41 +278,8 @@ test('http: 鉴权、404、405、真实方法的成功与失败', async (t) => {
   assert.equal(MAX_BODY_BYTES > 25 * 1024 * 1024, true);
 });
 
-test('http: 鉴权拒绝时返回 401/403', async () => {
-  const handler = createHandler(
-    { get: () => ({ requestRejection: () => 401 }) },
-    { getService: () => ({ version: 'x' }) },
-  );
-  const req = Readable.from([]);
-  req.method = 'POST';
-  req.url = `${ROUTE_PREFIX}/state`;
-  req.headers = { 'content-type': 'application/json' };
-  const res = {
-    statusCode: 0,
-    headers: {},
-    writableEnded: false,
-    headersSent: false,
-    writeHead(status) {
-      this.statusCode = status;
-      this.headersSent = true;
-      return this;
-    },
-    end() {
-      this.writableEnded = true;
-    },
-    destroy() {
-      this.writableEnded = true;
-    },
-  };
-  await handler(req, res);
-  assert.equal(res.statusCode, 401);
-});
-
 test('http: 服务缺失时 503', async () => {
-  const handler = createHandler(
-    { get: () => ({ requestRejection: () => undefined }) },
-    { getService: () => undefined },
-  );
+  const handler = createHandler({}, { getService: () => undefined });
   const req = Readable.from([Buffer.from('{}')]);
   req.method = 'POST';
   req.url = `${ROUTE_PREFIX}/state`;

@@ -12,7 +12,7 @@ const bodyObj = { sessionId: 's1', name: 'big.pdf', dataBase64: 'A'.repeat(38 * 
 const body = Buffer.from(JSON.stringify(bodyObj), 'utf8');
 
 const handler = createHandler(
-  { get: (name) => (name === 'connection' ? { requestRejection: () => undefined } : undefined) },
+  {},
   {
     getService: () => ({
       // 只回显大小，模拟服务端已收到完整请求体

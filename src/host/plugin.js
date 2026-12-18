@@ -4,7 +4,8 @@
  * 只做三件事：
  * 1. 组装领域服务（`createService`）并登记到模块级注册表，供预设作用域的
  *    Agent 工具插件复用同一实例；
- * 2. 在 `ctx.webServer` 上挂 DSH 鉴权业务路由与一个仅限本机/固定扩展 Origin 的精确桥接路由（fiber 卸载即摘除）；
+ * 2. 在 `ctx.webServer` 上挂由 DSH 鉴权的业务路由，并把仅限本机/固定扩展 Origin 的
+ *    窄桥接挂到 `webserver/request` 前置中间件（fiber 卸载即摘除；见下方兼容说明）；
  * 3. 暴露版本号，供健康检查与 UI 展示。
  *
  * 面试业务仍在 `service.js`；`browser-bridge.js` 只负责短效配对、单次授权与请求边界校验。
@@ -44,7 +45,7 @@ function modelPrefsPath() {
 export const inject = [];
 
 /** 插件版本（与 package.json 保持一致；改版本号时两处一起改）。 */
-export const VERSION = '0.13.1';
+export const VERSION = '0.14.0';
 
 /** 读取磁盘上的 package.json 版本，用来发现「代码已更新但进程仍在跑旧模块」。 */
 function readDiskVersion() {
@@ -169,14 +170,27 @@ export function apply(ctx, config = {}) {
       () => {
         const routeDisposers = [];
         try {
-          routeDisposers.push(webCtx.webServer.register({
-            kind: 'exact',
-            path: BRIDGE_PATH,
-            handler: browserBridge.handleExtensionRequest,
-          }));
+          /*
+           * DSH 0.2.2-rc.2 起，WebServer 路由改为自己声明 auth（默认 required），且
+           * Connection 的 Host/Origin 来源围栏在路由 handler 之前执行：浏览器扩展
+           * 的 `chrome-extension://` Origin 会被这道围栏以 403 拒绝，哪怕路由声明
+           * anonymous 也到不了 handler。这里把窄桥接挂到路由查找之前的
+           * `webserver/request` waterfall；它只认领精确的桥接路径，其余请求原样
+           * `next()`。桥接自身仍严格校验固定扩展 Origin、回环来源、Host、无 Cookie，
+           * 以及一次性配对码和短效 Bearer token（见 browser-bridge.js）。
+           */
+          const offBridgeRequest = webCtx.on('webserver/request', async (req, res, next) => {
+            if (requestPathname(req?.url) !== BRIDGE_PATH) return next();
+            await browserBridge.handleExtensionRequest(req, res);
+          });
+          if (typeof offBridgeRequest === 'function') routeDisposers.push(offBridgeRequest);
           routeDisposers.push(webCtx.webServer.register({
             kind: 'prefix',
             path: ROUTE_PREFIX,
+            // DSH 0.2.2-rc.2+ 的默认值也是 required；显式写出，避免依赖默认策略。
+            // 认证由 WebServer/Connection 完成：Cookie、Host 与 Origin 校验都在
+            // 进入业务 handler 之前，handler 不再自己调用 connection.requestRejection。
+            auth: 'required',
             handler: createHandler(webCtx, {
               getService: () => service,
               browserBridge,
@@ -199,4 +213,13 @@ export function apply(ctx, config = {}) {
   });
 
   logger?.info?.('interview-room: 面试直通室已加载');
+}
+
+/** 取请求 URL 的 pathname（桥接中间件只认领自己的精确路径）。 */
+function requestPathname(rawUrl) {
+  try {
+    return new URL(typeof rawUrl === 'string' && rawUrl !== '' ? rawUrl : '/', 'http://dsh.internal').pathname;
+  } catch {
+    return undefined;
+  }
 }

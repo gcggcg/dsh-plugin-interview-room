@@ -34,6 +34,8 @@
 
 插件以「bundle」形式提供，宿主半区与 Agent 预设由同一个补丁一起安装。
 
+> **兼容版本**：`0.14.0` 起要求 DeepSeek Harness `>=0.3.0-rc.3 <0.4.0-0`，已在 `0.3.0-rc.3` 上实测加载。仍在使用 DSH `0.2.x` 的用户请继续使用 `0.13.1`，不要升级到 `0.14.0`。
+
 **从 npm 安装（推荐）**：
 
 ```text
@@ -296,8 +298,18 @@ verify.mjs         一键离线自检
 - **岗位页面读取**：自动读取仅由配套扩展在用户点击后读取单个详情页的可见 JD，覆盖 BOSS直聘 与 猎聘；如果平台改版、JD 区块未展开或页面结构识别失败，请使用手动粘贴。登录态不会交给 Host，插件不保存平台凭证。
 - **简历解析跑在独立 worker 里，硬超时 20 秒**：畸形/超大 PDF 只会让这一步失败并给出可读提示，不会卡住宿主进程；DOCX 解压另有单条 48MB / 整包 96MB 上限（防压缩炸弹）。2026-12-03 修复过一个真实事故：PDF 对象扫描的 `/(\d+)\s+(\d+)\s+obj/g` 在大段十六进制上回溯成 O(n²)，80KB 就要 2.5 秒，几百 KB 直接把 GUI 卡死。
 
+## 兼容性说明（v0.14.0）
+
+DSH 从 `0.2.2-rc.2` 起改变了 Web 路由的鉴权契约，本插件相应做了两处迁移：
+
+- **业务路由（`/api/interview-room/*`）**：不再调用已删除的 `connection.requestRejection`，改为注册 `prefix` 路由并显式声明 `auth: 'required'`；Cookie、Host 与 Origin 由 DSH WebServer/Connection 在进入 handler 之前校验（未带凭据请求由宿主返回 `401`）。
+- **浏览器扩展窄桥接（`/api/interview-room/extension/bridge`）**：新版 Connection 的来源围栏会在路由 handler 之前拒绝 `chrome-extension://` Origin，即使路由声明 `anonymous` 也到不了 handler。因此桥接改为挂载在 `webserver/request` 前置中间件，只认领该精确路径；桥接自身的固定扩展 Origin、本机回环地址、Host、无 Cookie 以及一次性配对码 / 短效 Bearer token 校验保持不变。
+
+预设、宿主插件与客户端使用的 DSH 接口（`ctx.tools.register`、`ctx.agents`、`ctx.agentDefaultModel`、`ctx.llm.stream`、`ctx.workingDirectory`、`ctx.configEditor`、`ctx.slots`、`ctx.locale`、`ctx.uiWorkspace`）在 `0.3.0-rc.3` 上均已逐项核对。`0.14.0` 不再声明支持 `0.2.x`，旧版本用户不会被升级到该版本。
+
 ## 验证记录
 
+- 0.14.0 兼容性验证：先 `npm ci --ignore-scripts` 安装 `@deepseek-ai/schemastery`；`node verify.mjs` 全部 20 个步骤通过、客户端产物冒烟 224/224；新增/调整宿主入口测试，断言业务路由 `auth: 'required'`、扩展桥接仅由 `webserver/request` 中间件认领且非桥接路径会 `next()`。在运行中的 DSH `0.3.0-rc.3`（desktop profile）通过 `plugin_manager install_bundle` 安装本地 `0.14.0`：`include:interview-room` 与 `include:preset-interview-room` 两行均为 `active`，客户端槽位 `conversation.session.header.utilities`（id `interview-room`）与 `shell.overlay`（id `interview-room-room`）均为 `active`，`.interview-room/boot.json` 记录版本 `0.14.0`、`stale: false`。真机 HTTP 探测：业务接口无凭据返回宿主 `401 unauthorized`；配套扩展 Origin 的 `OPTIONS` 桥接预检返回 `204` 且带回 CORS 头，非配套 Origin 返回 `403`，配对码错误返回桥接 JSON `BRIDGE/PAIR_INVALID`。
 - 0.13.1 源码验证：扩展卡片从「面试轮次」页挪到「岗位查询」页（登录平台下方），`ExtensionCard` 增加 `defaultOpen` 便于截图/演示；新增 `docs/` 七张界面截图并在 README 顶部加入预览表格。`node --test` 114 例全绿；`node verify.mjs` 224/224 通过；`client.js` 重新构建（8069 行 / 397.0 KB / 12 片段）。
 - 0.13.0 源码验证：`node --test` 114 例全绿（新增 `test/extension-export.test.mjs` 2 例：复制到会话目录 + zip 条目齐全、重复导出幂等）；`node verify.mjs` 全部通过、smoke 224/224（新增「扩展导出接口已接入」「扩展卡片存在」「扩展 zip 可直接下载」）；`client.js` 重新构建（8068 行 / 396.9 KB / 12 片段）。
 - 0.12.0 源码验证：`node verify.mjs` 全部通过、smoke 221/221（新增「保存配置接口已接入」「设置卡片展示标题」「设置卡片默认收起」「不支持写回时展示只读态」「配置项含参考答案上限与画像字数」「配置只读时给出提示」与 8 个词典键检查）；新增 `test/room-settings.test.mjs` 7 例（默认值、无写回器 503、写回即生效、越界夹取、写回失败 400、`createSettingsStore` 缺依赖时降级、按 Host Service 合同合并「继承值 + 覆盖值 + 补丁」）；`client.js` 重新构建（7891 行 / 388.8 KB / 12 片段）。
@@ -312,4 +324,3 @@ verify.mjs         一键离线自检
 - 扩展已在用户的 Chrome 上安装，并验证能从 BOSS直聘 详情页读取 JD；猎聘复用同一套扩展与同一个桥接入口，其页面结构（`.job-intro-container` 等选择器）尚未在真实登录页做端到端验收。若平台改版导致未找到职位描述区块，可使用手动粘贴兜底。
 - 本次只更新工作区源码，未自动安装或启用到 DSH profile，也未自动安装浏览器扩展。先按 [`browser-extension/README.md`](browser-extension/README.md) 加载扩展，再将本地 bundle 安装到目标 DSH profile 并在真实 GUI 测试。
 - 其他浏览器内视觉与交互（暗色 studio、断点、Esc/focus trap、麦克风授权、下载 cookie）仍需真实 GUI 人工确认。
-

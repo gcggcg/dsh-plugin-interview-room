@@ -17,9 +17,9 @@ import { createHandler, UPLOAD_CHUNK_BYTES } from '../src/host/http.js';
 import { writeDocx } from '../src/host/documents/docx.js';
 import { createService } from '../src/host/service.js';
 
-/** 构造一个最小的 ctx：只提供 connection.requestRejection。 */
+/** createHandler 只把 ctx 当作可选日志载体；路由鉴权由 DSH WebServer 负责。 */
 function makeCtx() {
-  return { get: (name) => (name === 'connection' ? { requestRejection: () => undefined } : undefined) };
+  return {};
 }
 
 /** 把假的 req/res 跑一遍处理器，收集响应。 */

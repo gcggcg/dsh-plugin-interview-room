@@ -1,9 +1,10 @@
 /**
  * 面试直通室 — HTTP 路由（`/api/interview-room`）。
  *
- * 面向 DSH Client 的业务路由先过 `connection.requestRejection`，再只接受 JSON POST；
- * 响应永远是 JSON（下载接口除外），错误带稳定 code。浏览器扩展的本机窄桥接
- * 注册为单独 exact route，由 `browser-bridge.js` 处理，不经过此业务鉴权入口。
+ * 面向 DSH Client 的业务路由由 DSH WebServer 以 `auth: 'required'` 鉴权（Cookie、
+ * Host 与 Origin 均在进入此 handler 前校验），再只接受 JSON POST；响应永远是
+ * JSON（下载接口除外），错误带稳定 code。浏览器扩展的本机窄桥接在
+ * `webserver/request` 前置中间件里由 `browser-bridge.js` 处理，不经过此业务 handler。
  * 路由生命周期挂在插件的 fiber 上，插件卸载即摘除。
  *
  * @module dsh-plugin-interview-room/host/http
@@ -91,8 +92,6 @@ export function createHandler(ctx, deps) {
 
 /** 鉴权 → 路由 → 响应。 */
 async function dispatch(ctx, deps, req, res) {
-  if (!authenticate(ctx, req, res)) return;
-
   const pathname = requestPath(req);
   if (pathname === undefined) {
     sendError(res, 404, 'route/not-found', '请求路径无法解析');
@@ -540,40 +539,6 @@ async function handleArtifactDownload(deps, req, res) {
   }
 }
 
-/**
- * 应用与内置 `/api` 桥相同的 cookie / Host / Origin 校验。
- * @returns {boolean} 是否允许继续。
- */
-function authenticate(ctx, req, res) {
-  let connection;
-  try {
-    connection = typeof ctx?.get === 'function' ? ctx.get('connection') : undefined;
-  } catch (error) {
-    logWarn(ctx, `interview-room: 读取 connection 服务失败：${messageOf(error)}`);
-    sendText(res, 403, 'forbidden');
-    return false;
-  }
-  if (connection === undefined || typeof connection.requestRejection !== 'function') {
-    sendText(res, 503, 'service/unavailable');
-    return false;
-  }
-  let rejection;
-  try {
-    rejection = connection.requestRejection(req);
-  } catch (error) {
-    logWarn(ctx, `interview-room: 请求信任校验失败：${messageOf(error)}`);
-    sendText(res, 403, 'forbidden');
-    return false;
-  }
-  if (rejection === undefined) return true;
-  if (typeof rejection === 'number' && rejection >= 400 && rejection <= 599) {
-    sendText(res, rejection, rejection === 401 ? 'unauthorized' : 'forbidden');
-  } else {
-    sendText(res, 403, 'forbidden');
-  }
-  return false;
-}
-
 /** 取请求 pathname。 */
 function requestPath(req) {
   const raw = typeof req?.url === 'string' ? req.url : '/';
@@ -682,17 +647,6 @@ function sendError(res, status, code, message, details, extraHeaders = {}) {
   const error = { code, message };
   if (details !== undefined) error.details = details;
   sendJson(res, status, { ok: false, error }, extraHeaders);
-}
-
-/** 发送纯文本。 */
-function sendText(res, status, text) {
-  if (res.writableEnded === true) return;
-  try {
-    res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
-    res.end(text);
-  } catch {
-    safeDestroy(res);
-  }
 }
 
 /** 405。 */
