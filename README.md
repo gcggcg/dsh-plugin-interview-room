@@ -60,6 +60,15 @@ plugin_manager(action="install_bundle", target="E:\\project\\deepseek-tool\\dsh-
 
 > 卸载：`plugin_manager(action="remove_bundle", target="dsh-plugin-interview-room")`。
 
+### 切换安装方式后没有入口？先看这里
+
+如果刚把「本地源码链接版」卸载、改成从 npm 安装（或反向切换），出现**选中了面试直通室预设但页面没有任何入口**，先按下面顺序排查：
+
+1. 本地源码链接版需要先在源码目录执行 `npm ci`：`@deepseek-ai/schemastery` 是宿主插件启动时就要加载的运行时依赖，缺了它宿主插件会保持 inactive（排查日志里会出现 `failed to import ... Cannot find package '@deepseek-ai/schemastery'`）。
+2. 运行中的 DSH 宿主可能仍缓存着上一次安装方式的模块路径。切换安装方式后，请**完全退出并重新启动 DSH 桌面端**（只刷新页面不够），再确认插件行 `include:interview-room` 为 active。
+3. 「默认预设」不会追溯改变已经记录了 `standard` 的旧空白会话。请**新建一个会话**并在预设选择器里选中「面试直通室」，或在该空白会话的预设选择器里重新选一次。
+4. 正常状态下，面试直通室会话的头部右侧会出现金色「面试直通室」胶囊；新会话页（Hero 区）还会显示「进入面试直通室」快捷按钮。两者只会在会话记录的预设为 `interview-room` 时出现。
+
 ### 安装后自检
 
 ```text
