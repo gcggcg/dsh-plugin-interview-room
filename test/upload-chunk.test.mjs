@@ -11,11 +11,22 @@ import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import test from 'node:test';
+import test, { after } from 'node:test';
 
 import { createHandler, UPLOAD_CHUNK_BYTES } from '../src/host/http.js';
 import { writeDocx } from '../src/host/documents/docx.js';
 import { createService } from '../src/host/service.js';
+
+// 分片暂存目录由 DSH_PROFILE_DIR 决定。测试里 init / 超限请求会故意不 finish，
+// 必须把 profile 指向临时目录，否则会在真实 DSH profile 的 uploads 里留下 .part。
+const originalProfileDir = process.env.DSH_PROFILE_DIR;
+const testProfileDir = await mkdtemp(path.join(tmpdir(), 'interview-room-upload-profile-'));
+process.env.DSH_PROFILE_DIR = testProfileDir;
+after(async () => {
+  await rm(testProfileDir, { recursive: true, force: true });
+  if (originalProfileDir === undefined) delete process.env.DSH_PROFILE_DIR;
+  else process.env.DSH_PROFILE_DIR = originalProfileDir;
+});
 
 /** createHandler 只把 ctx 当作可选日志载体；路由鉴权由 DSH WebServer 负责。 */
 function makeCtx() {
@@ -131,7 +142,7 @@ test('分片上传：init → chunk ×2 → finish 拼接后解析真实 DOCX', 
   assert.match(done.json.state.resume.text, /分片上传改造/);
 
   // 临时分片文件应在 finish 后删除。
-  const profileDir = path.join(process.env.DSH_PROFILE_DIR || tmpdir(), '.interview-room', 'uploads');
+  const profileDir = path.join(testProfileDir, '.interview-room', 'uploads');
   assert.equal(existsSync(path.join(profileDir, `${uploadId}.part`)), false, '临时分片残留');
 });
 

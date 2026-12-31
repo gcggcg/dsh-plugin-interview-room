@@ -4,13 +4,26 @@
  */
 
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { Readable } from 'node:stream';
 
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import test, { after, before } from 'node:test';
 
 import { apply, inject, name, VERSION } from '../index.js';
 import { getActiveService } from '../src/host/registry.js';
+
+// apply() 会把启动指纹写到 DSH_PROFILE_DIR；测试必须隔离，不能改到真实 profile。
+const originalProfileDir = process.env.DSH_PROFILE_DIR;
+const profileDir = mkdtempSync(path.join(tmpdir(), 'interview-room-host-load-'));
+before(() => { process.env.DSH_PROFILE_DIR = profileDir; });
+after(() => {
+  if (originalProfileDir === undefined) delete process.env.DSH_PROFILE_DIR;
+  else process.env.DSH_PROFILE_DIR = originalProfileDir;
+  rmSync(profileDir, { recursive: true, force: true });
+});
 
 /** 构造最小可用的 cordis 上下文。 */
 function createFakeCtx() {
@@ -99,11 +112,12 @@ function createFakeReq({ method = 'GET', url = '/api/interview-room/health', coo
 
 test('宿主入口导出稳定标识', () => {
   assert.equal(name, 'interview-room');
-  // 版本号写死在 plugin.js 里，用来发现「进程还在跑旧模块」；只校验形态，
-  // 以及必须与 package.json 一致（下一行），这样升版本不用改测试。
+  // VERSION 在模块首次加载时从 package.json 读取：升版本只改一处，且进程若缓存
+  // 旧模块会继续报告旧版本，供启动指纹判断是否需要重启。
   assert.match(VERSION, /^\d+\.\d+\.\d+$/);
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.version, VERSION);
+  assert.equal(pkg.engines.dsh, '>=0.3.0-rc.3 <0.5.0-0');
   assert.deepEqual(inject, []);
 });
 
@@ -111,6 +125,13 @@ test('apply 注册服务与路由，并在卸载时清理', async () => {
   const { ctx, disposers, routes, logs, listeners } = createFakeCtx();
   apply(ctx, {});
   assert.deepEqual(ctx.injected, ['webServer']);
+  // DSH 0.4 会在加载宿主插件时写启动指纹；这里同时确认它落在测试隔离目录，
+  // 并且界面显示的版本与服务版本来自同一份 package.json。
+  const boot = JSON.parse(readFileSync(path.join(profileDir, '.interview-room', 'boot.json'), 'utf8'));
+  assert.equal(boot.version, VERSION);
+  assert.equal(boot.diskVersion, VERSION);
+  assert.equal(boot.stale, false);
+  assert.equal(getActiveService().version, VERSION);
   assert.equal(routes.length, 1);
   const apiRoute = routes[0];
   assert.equal(apiRoute.kind, 'prefix');

@@ -34,7 +34,7 @@
 
 插件以「bundle」形式提供，宿主半区与 Agent 预设由同一个补丁一起安装。
 
-> **兼容版本**：`0.14.0` 起要求 DeepSeek Harness `>=0.3.0-rc.3 <0.4.0-0`，已在 `0.3.0-rc.3` 上实测加载。仍在使用 DSH `0.2.x` 的用户请继续使用 `0.13.1`，不要升级到 `0.14.0`。
+> **兼容版本**：`0.15.0` 要求 DeepSeek Harness `>=0.3.0-rc.3 <0.5.0-0`，已在 `0.3.0-rc.3` 与 `0.4.0-rc.2` 上实测。仍在使用 DSH `0.2.x` 的用户请继续使用 `0.13.1`；升级到 DSH `0.4.x` 的用户请安装 `0.15.0`。
 
 **从 npm 安装（推荐）**：
 
@@ -60,13 +60,13 @@ plugin_manager(action="install_bundle", target="E:\\project\\deepseek-tool\\dsh-
 
 > 卸载：`plugin_manager(action="remove_bundle", target="dsh-plugin-interview-room")`。
 
-### 切换安装方式后没有入口？先看这里
+### 升级 DSH 或切换安装方式后没有入口？先看这里
 
-如果刚把「本地源码链接版」卸载、改成从 npm 安装（或反向切换），出现**选中了面试直通室预设但页面没有任何入口**，先按下面顺序排查：
+如果升级了 DSH，或刚把「本地源码链接版」卸载、改成从 npm 安装（或反向切换），出现**选中了面试直通室预设但页面没有任何入口**，先按下面顺序排查：
 
-1. 本地源码链接版需要先在源码目录执行 `npm ci`：`@deepseek-ai/schemastery` 是宿主插件启动时就要加载的运行时依赖，缺了它宿主插件会保持 inactive（排查日志里会出现 `failed to import ... Cannot find package '@deepseek-ai/schemastery'`）。
-2. 运行中的 DSH 宿主可能仍缓存着上一次安装方式的模块路径。切换安装方式后，请**完全退出并重新启动 DSH 桌面端**（只刷新页面不够），再确认插件行 `include:interview-room` 为 active。
-3. 「默认预设」不会追溯改变已经记录了 `standard` 的旧空白会话。请**新建一个会话**并在预设选择器里选中「面试直通室」，或在该空白会话的预设选择器里重新选一次。
+1. **升级 DSH 后先重新选一次预设**：DSH 可能把会话的 `selectedDefault` 重置为 `standard`。这不代表插件损坏；请新建会话并在预设选择器里选中「面试直通室」，或在该空白会话的预设选择器里重新选一次。已经记录为 `standard` 的旧会话不会自动变成面试预设。
+2. 本地源码链接版需要先在源码目录执行 `npm ci`：`@deepseek-ai/schemastery` 是宿主插件启动时就要加载的运行时依赖，缺了它宿主插件会保持 inactive（排查日志里会出现 `failed to import ... Cannot find package '@deepseek-ai/schemastery'`）。
+3. 升级插件或切换安装方式后，运行中的 DSH 宿主可能仍缓存着旧模块。请**完全退出并重新启动 DSH 桌面端**（只刷新页面不够），再确认插件行 `include:interview-room` 为 active。
 4. 正常状态下，面试直通室会话的头部右侧会出现金色「面试直通室」胶囊；新会话页（Hero 区）还会显示「进入面试直通室」快捷按钮。两者只会在会话记录的预设为 `interview-room` 时出现。
 
 ### 安装后自检
@@ -307,7 +307,16 @@ verify.mjs         一键离线自检
 - **岗位页面读取**：自动读取仅由配套扩展在用户点击后读取单个详情页的可见 JD，覆盖 BOSS直聘 与 猎聘；如果平台改版、JD 区块未展开或页面结构识别失败，请使用手动粘贴。登录态不会交给 Host，插件不保存平台凭证。
 - **简历解析跑在独立 worker 里，硬超时 20 秒**：畸形/超大 PDF 只会让这一步失败并给出可读提示，不会卡住宿主进程；DOCX 解压另有单条 48MB / 整包 96MB 上限（防压缩炸弹）。2026-12-03 修复过一个真实事故：PDF 对象扫描的 `/(\d+)\s+(\d+)\s+obj/g` 在大段十六进制上回溯成 O(n²)，80KB 就要 2.5 秒，几百 KB 直接把 GUI 卡死。
 
-## 兼容性说明（v0.14.0）
+## 兼容性说明（v0.15.0）
+
+`0.15.0` 适配 DSH `0.4.x`（已实测官方桌面端 `0.4.0-rc.2`）：
+
+- **放宽引擎范围**：`engines.dsh` 为 `>=0.3.0-rc.3 <0.5.0-0`。在独立的 0.4.0-rc.2 桌面进程与 profile 中，预设注册、业务路由鉴权、房间状态、配置保存与写回后热重载、会话头部入口胶囊及全屏房间均可正常工作。
+- **版本号单一来源**：宿主 `VERSION` 在模块首次加载时从 `package.json` 读取，不再在两处手写。启动指纹同时记录模块内版本与磁盘版本：原地升级后若旧进程仍缓存旧模块，界面会提示「插件已更新 · 请重启 DSH」，而不是静默运行旧代码。
+- **测试不写真实 profile**：宿主加载测试把 `DSH_PROFILE_DIR` 指向临时目录，不再覆盖正在运行的 DSH 的启动指纹。
+- **预设选择属于用户**：DSH 0.4 的 `selectedDefault` 是易失配置，升级后可能回到 `standard`。插件不会强行覆盖用户选择，按上一节重新选择一次「面试直通室」即可。
+
+`0.14.0` 的宿主接口迁移仍然有效：
 
 DSH 从 `0.2.2-rc.2` 起改变了 Web 路由的鉴权契约，本插件相应做了两处迁移：
 
@@ -318,6 +327,7 @@ DSH 从 `0.2.2-rc.2` 起改变了 Web 路由的鉴权契约，本插件相应做
 
 ## 验证记录
 
+- 0.15.0 兼容性验证：`node verify.mjs` 全部 20 个步骤通过，客户端产物冒烟 224/224；新增宿主入口测试断言版本号来自 `package.json`、引擎范围包含 `<0.5.0-0`、启动指纹 `stale: false` 且写入隔离目录。在官方桌面端 `0.4.0-rc.2` 的独立进程与临时 profile 中实测：`/api/interview-room/health` 返回 `version: "0.15.0"`，`.interview-room/boot.json` 记录 `version: "0.15.0"`、`diskVersion: "0.15.0"`、`stale: false`；预设注册与选择、业务路由鉴权、配置保存并经 `configEditor` 热重载生效、会话入口与全屏房间均已验证。宿主加载与分片上传测试改为使用临时 `DSH_PROFILE_DIR`，不再改写正在运行的 DSH profile。
 - 0.14.0 兼容性验证：先 `npm ci --ignore-scripts` 安装 `@deepseek-ai/schemastery`；`node verify.mjs` 全部 20 个步骤通过、客户端产物冒烟 224/224；新增/调整宿主入口测试，断言业务路由 `auth: 'required'`、扩展桥接仅由 `webserver/request` 中间件认领且非桥接路径会 `next()`。在运行中的 DSH `0.3.0-rc.3`（desktop profile）通过 `plugin_manager install_bundle` 安装本地 `0.14.0`：`include:interview-room` 与 `include:preset-interview-room` 两行均为 `active`，客户端槽位 `conversation.session.header.utilities`（id `interview-room`）与 `shell.overlay`（id `interview-room-room`）均为 `active`，`.interview-room/boot.json` 记录版本 `0.14.0`、`stale: false`。真机 HTTP 探测：业务接口无凭据返回宿主 `401 unauthorized`；配套扩展 Origin 的 `OPTIONS` 桥接预检返回 `204` 且带回 CORS 头，非配套 Origin 返回 `403`，配对码错误返回桥接 JSON `BRIDGE/PAIR_INVALID`。
 - 0.13.1 源码验证：扩展卡片从「面试轮次」页挪到「岗位查询」页（登录平台下方），`ExtensionCard` 增加 `defaultOpen` 便于截图/演示；新增 `docs/` 七张界面截图并在 README 顶部加入预览表格。`node --test` 114 例全绿；`node verify.mjs` 224/224 通过；`client.js` 重新构建（8069 行 / 397.0 KB / 12 片段）。
 - 0.13.0 源码验证：`node --test` 114 例全绿（新增 `test/extension-export.test.mjs` 2 例：复制到会话目录 + zip 条目齐全、重复导出幂等）；`node verify.mjs` 全部通过、smoke 224/224（新增「扩展导出接口已接入」「扩展卡片存在」「扩展 zip 可直接下载」）；`client.js` 重新构建（8068 行 / 396.9 KB / 12 片段）。

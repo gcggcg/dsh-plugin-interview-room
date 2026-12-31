@@ -44,19 +44,21 @@ function modelPrefsPath() {
 /** 没有硬依赖：`webServer` 在 apply 内部用 ctx.inject 声明，缺失时插件仍能加载。 */
 export const inject = [];
 
-/** 插件版本（与 package.json 保持一致；改版本号时两处一起改）。 */
-export const VERSION = '0.14.0';
-
-/** 读取磁盘上的 package.json 版本，用来发现「代码已更新但进程仍在跑旧模块」。 */
-function readDiskVersion() {
+/**
+ * 读取包版本。模块首次加载时执行：切换安装方式或原地升级后，如果进程仍缓存着
+ * 旧模块，VERSION 会继续保留旧值，从而让启动指纹发现「代码已更新但尚未重启」。
+ */
+function readPackageVersion() {
   try {
-    const url = new URL('../../package.json', import.meta.url);
-    const parsed = JSON.parse(readFileSync(url, 'utf8'));
+    const parsed = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
     return typeof parsed?.version === 'string' ? parsed.version : '';
   } catch {
     return '';
   }
 }
+
+/** 插件版本：以 package.json 为唯一来源，避免两处手写版本号漂移。 */
+export const VERSION = readPackageVersion();
 
 /**
  * 落一次启动指纹：记录当前进程实际加载的版本与模块时间戳。
@@ -125,14 +127,14 @@ export function apply(ctx, config = {}) {
   const service = createService(ctx, {
     logger,
     version: VERSION,
-    diskVersion: readDiskVersion(),
+    diskVersion: readPackageVersion(),
     settings,
     settingsStore: createSettingsStore(ctx),
     getLlm: () => llm,
   });
 
   setActiveService(service);
-  writeBootStamp(readDiskVersion());
+  writeBootStamp(readPackageVersion());
   // 尽力把服务挂到上下文，供预设作用域的工具插件用 ctx.get('interviewRoom') 取；
   // 不同 cordis 版本 API 略有差异，失败时由模块注册表兜底。
   try {
